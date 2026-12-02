@@ -412,7 +412,7 @@ uint8_t armarMsg(uint8_t id, int16_t arg, uint8_t n, char* b) {
   switch (id) {
     case MSG_AYUDA:
       if (n == 0)      p = agregarP(p, PSTR("=== Bomba peristaltica: control PID de caudal ==="));
-      else if (n == 1) p = agregarP(p, PSTR("S<valor>+Enter: setpoint 1000-1350 ml/min | B: PID on/off | V: vista rapida/lenta"));
+      else if (n == 1) p = agregarP(p, PSTR("S<valor>+Enter: setpoint 1050-1350 ml/min | B: PID on/off | V: vista rapida/lenta"));
       else if (n == 2) p = agregarP(p, PSTR("E: modo ensayo | C: estado | Encoder: setpoint +/-10 | Pulsador: PID on/off"));
       else return 0;
       break;
