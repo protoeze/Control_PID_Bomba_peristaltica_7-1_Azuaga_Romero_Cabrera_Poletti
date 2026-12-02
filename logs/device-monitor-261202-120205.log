@@ -1,0 +1,19 @@
+=== Bomba peristaltica: control PID de caudal ===
+S<valor>+Enter: setpoint 1000-1350 ml/min | B: PID on/off | V: vista rapida/lenta
+E: modo ensayo | C: estado | Encoder: setpoint +/-10 | Pulsador: PID on/off
+--- Estado ---
+AS5600 (0x36): responde
+Iman: detectado, OK
+AGC: 139
+Magnitud: 2110
+LCD: responde en 0x27
+Lineas descartadas: 0
+Ventanas atrasadas: 0
+Errores de lectura I2C: 0
+Modo PID. Setpoint: 1200 ml/min. PID detenido (B o pulsador para iniciar).
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1   -7.4  111.1  205.1   900.1   37.0   57.5   8.92  48.89  -0.29
+       2  1200   148.1   94.8  147.8  212.4  1197.4    0.3   56.6   0.08  56.48   0.03
+       3  1200   148.1   94.8  148.2  218.0  1200.1    0.0   56.5   0.00  56.53   0.02
+PID detenido. PWM 0 %.
