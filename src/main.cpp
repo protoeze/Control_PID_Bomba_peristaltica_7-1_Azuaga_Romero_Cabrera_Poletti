@@ -11,9 +11,9 @@
 //  tiempo que falta hasta la próxima lectura.
 //
 //  Comandos por el monitor serie (mayúscula o minúscula):
-//    S<valor>+Enter : setpoint en ml/min (1000-1350)      B : inicia/detiene el PID
+//    S<valor>+Enter : setpoint en ml/min (1050-1350)      B : inicia/detiene el PID
 //    V : vista rápida (10 ms) / lenta (1 s)               E : entra/sale del modo ensayo
-//    C : estado del AS5600, del bus I2C y contadores
+//    C : estado del AS5600, del bus I2C y contadores      ? : lista de comandos
 //    En modo ensayo: 5/6/7/8 = PWM 50/65/70/80 %, U = iniciar/terminar el ensayo. 
 //
 // =====================================================================
@@ -410,11 +410,44 @@ uint8_t armarMsg(uint8_t id, int16_t arg, uint8_t n, char* b) {
   char* p = b;
   uint8_t d[2];
   switch (id) {
-    case MSG_AYUDA:
-      if (n == 0)      p = agregarP(p, PSTR("=== Bomba peristaltica: control PID de caudal ==="));
-      else if (n == 1) p = agregarP(p, PSTR("S<valor>+Enter: setpoint 1050-1350 ml/min | B: PID on/off | V: vista rapida/lenta"));
-      else if (n == 2) p = agregarP(p, PSTR("E: modo ensayo | C: estado | Encoder: setpoint +/-10 | Pulsador: PID on/off"));
-      else return 0;
+    case MSG_AYUDA:    // lista de comandos: al encender y con '?'
+      switch (n) {
+        case 0:  p = agregarP(p, PSTR("=== Comandos del monitor serie (mayuscula o minuscula) ===")); break;
+        case 1:  p = agregarP(p, PSTR("  ?               esta lista de comandos")); break;
+        case 2:  p = agregarP(p, PSTR("  C               estado del AS5600, del bus I2C y contadores")); break;
+        case 3:  p = agregarP(p, PSTR("  E               entra o sale del modo ensayo (al entrar se apaga el PID)")); break;
+        case 4:  p = agregarP(p, PSTR("-- Modo PID --")); break;
+        case 5:                       // el rango sale de SP_MIN y SP_MAX
+          p = agregarP(p, PSTR("  S<valor>+Enter  setpoint en ml/min, de "));
+          p = agregarNum(p, SP_MIN, 0, 0);
+          p = agregarP(p, PSTR(" a "));
+          p = agregarNum(p, SP_MAX, 0, 0);
+          p = agregarP(p, PSTR(" (ej.: S1200)"));
+          break;
+        case 6:  p = agregarP(p, PSTR("  B               inicia o detiene el PID (igual que el pulsador del encoder)")); break;
+        case 7:  p = agregarP(p, PSTR("  V               cambia la vista: rapida (cada 10 ms) o lenta (cada 1 s)")); break;
+        case 8:  p = agregarP(p, PSTR("  Encoder         setpoint +/-10 ml/min por clic")); break;
+        case 9:  p = agregarP(p, PSTR("-- Modo ensayo (lazo abierto) --")); break;
+        case 10: p = agregarP(p, PSTR("  5 / 6 / 7 / 8   PWM de 50 / 65 / 70 / 80 % (con el ensayo detenido)")); break;
+        case 11: p = agregarP(p, PSTR("  U               inicia el ensayo; en la espera de 5 s lo cancela; despues lo termina")); break;
+        case 12:                      // cómo está ahora
+          if (!modoEnsayo) {
+            p = agregarP(p, pidActivo ? PSTR("Ahora: modo PID, PID andando, setpoint ")
+                                      : PSTR("Ahora: modo PID, PID detenido, setpoint "));
+            p = agregarNum(p, setpoint, 0, 0);
+            p = agregarP(p, vistaRapida ? PSTR(" ml/min, vista rapida.") : PSTR(" ml/min, vista lenta."));
+          } else {
+            p = agregarP(p, PSTR("Ahora: modo ensayo, "));
+            p = agregarP(p, ensEstado == ENS_PARADO   ? PSTR("ensayo detenido") :
+                            ensEstado == ENS_ESPERA   ? PSTR("en la espera de 5 s") :
+                            ensEstado == ENS_MIDIENDO ? PSTR("midiendo") : PSTR("frenando"));
+            p = agregarP(p, PSTR(", PWM "));
+            p = agregarNum(p, ensEstado == ENS_PARADO ? pwmElegido : pwmEnsayo, 0, 0);
+            p = agregarP(p, PSTR(" %."));
+          }
+          break;
+        default: return 0;
+      }
       break;
 
     case MSG_ESTADO:   // cada línea usa como mucho una consulta corta al bus I2C
@@ -482,7 +515,11 @@ uint8_t armarMsg(uint8_t id, int16_t arg, uint8_t n, char* b) {
       if (spRechazado == -1)      p = agregarP(p, PSTR("Falta el valor del setpoint. Ejemplo: S1200 + Enter"));
       else if (spRechazado == -2) p = agregarP(p, PSTR("Comando S incompleto (falta el Enter). Ejemplo: S1200 + Enter"));
       else {
-        p = agregarP(p, PSTR("Setpoint fuera de rango (1000-1350 ml/min): "));
+        p = agregarP(p, PSTR("Setpoint fuera de rango ("));
+        p = agregarNum(p, SP_MIN, 0, 0);
+        *p++ = '-';
+        p = agregarNum(p, SP_MAX, 0, 0);
+        p = agregarP(p, PSTR(" ml/min): "));
         p = agregarNum(p, spRechazado, 0, 0);
         p = agregarP(p, PSTR(". No se cambia."));
       }
@@ -908,6 +945,7 @@ void leerTeclado() {
     case 'E': case 'e': alternarModoEnsayo(); break;
     case 'U': case 'u': if (modoEnsayo) teclaU(); break;
     case 'C': case 'c': encolarMsg(MSG_ESTADO); break;
+    case '?': encolarMsg(MSG_AYUDA); break;
     case '5': case '6': case '7': case '8':
       if (modoEnsayo && ensEstado == ENS_PARADO) {
         pwmElegido = (c == '5') ? 50 : (c == '6') ? 65 : (c == '7') ? 70 : 80;
@@ -1025,7 +1063,6 @@ void setup() {
   reiniciarLenta();
   encolarMsg(MSG_AYUDA);
   encolarMsg(MSG_ESTADO);
-  encolarMsg(MSG_MODO_PID);
   reiniciarVentana();
 }
 
