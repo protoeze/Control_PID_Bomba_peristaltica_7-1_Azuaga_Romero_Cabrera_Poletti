@@ -1,0 +1,80 @@
+=== Comandos del monitor serie (mayuscula o minuscula) ===
+  ?               esta lista de comandos
+  C               estado del AS5600, del bus I2C y contadores
+  E               entra o sale del modo ensayo (al entrar se apaga el PID)
+-- Modo PID --
+  S<valor>+Enter  setpoint en ml/min, de 1050 a 1350 (ej.: S1200)
+  B               inicia o detiene el PID (igual que el pulsador del encoder)
+  V               cambia la vista: rapida (cada 10 ms) o lenta (cada 1 s)
+  Encoder         setpoint +/-10 ml/min por clic
+-- Modo ensayo (lazo abierto) --
+  5 / 6 / 7 / 8   PWM de 50 / 65 / 70 / 80 % (con el ensayo detenido)
+  U               inicia el ensayo; en la espera de 5 s lo cancela; despues lo termina
+Ahora: modo PID, PID detenido, setpoint 1200 ml/min, vista lenta.
+--- Estado ---
+AS5600 (0x36): responde
+Iman: detectado, OK
+AGC: 113
+Magnitud: 2085
+LCD: responde en 0x27
+Lineas descartadas: 0
+Ventanas atrasadas: 0
+Errores de lectura I2C: 0
+=== Comandos del monitor serie (mayuscula o minuscula) ===
+  ?               esta lista de comandos
+  C               estado del AS5600, del bus I2C y contadores
+  E               entra o sale del modo ensayo (al entrar se apaga el PID)
+-- Modo PID --
+  S<valor>+Enter  setpoint en ml/min, de 1050 a 1350 (ej.: S1200)
+  B               inicia o detiene el PID (igual que el pulsador del encoder)
+  V               cambia la vista: rapida (cada 10 ms) o lenta (cada 1 s)
+  Encoder         setpoint +/-10 ml/min por clic
+-- Modo ensayo (lazo abierto) --
+  5 / 6 / 7 / 8   PWM de 50 / 65 / 70 / 80 % (con el ensayo detenido)
+  U               inicia el ensayo; en la espera de 5 s lo cancela; despues lo termina
+Ahora: modo PID, PID detenido, setpoint 1200 ml/min, vista lenta.
+=== Comandos del monitor serie (mayuscula o minuscula) ===
+  ?               esta lista de comandos
+  C               estado del AS5600, del bus I2C y contadores
+  E               entra o sale del modo ensayo (al entrar se apaga el PID)
+-- Modo PID --
+  S<valor>+Enter  setpoint en ml/min, de 1050 a 1350 (ej.: S1200)
+  B               inicia o detiene el PID (igual que el pulsador del encoder)
+  V               cambia la vista: rapida (cada 10 ms) o lenta (cada 1 s)
+  Encoder         setpoint +/-10 ml/min por clic
+-- Modo ensayo (lazo abierto) --
+  5 / 6 / 7 / 8   PWM de 50 / 65 / 70 / 80 % (con el ensayo detenido)
+  U               inicia el ensayo; en la espera de 5 s lo cancela; despues lo termina
+Ahora: modo PID, PID detenido, setpoint 1200 ml/min, vista lenta.
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1   -7.4    0.0    7.4    -0.1  148.2   93.2  35.71  58.98   0.00
+AVISO: motor trabado (PWM >= 95 % y < 20 RPM durante 1 s). PID detenido.
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1   -7.4    0.0    7.4    -0.1  148.2   93.2  35.71  58.95   0.00
+AVISO: motor trabado (PWM >= 95 % y < 20 RPM durante 1 s). PID detenido.
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1   -7.4    0.0    7.4     0.0  148.1   93.2  35.70  58.95   0.00
+AVISO: motor trabado (PWM >= 95 % y < 20 RPM durante 1 s). PID detenido.
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1    0.0  109.2  191.2   884.2   39.0   58.5   9.40  49.34  -0.22
+PID detenido. PWM 0 %.
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1   -7.4    0.0    7.4    -0.1  148.2   93.2  35.71  58.90   0.00
+AVISO: motor trabado (PWM >= 95 % y < 20 RPM durante 1 s). PID detenido.
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1   -7.4    0.0    7.4     0.0  148.1   93.2  35.70  58.64   0.00
+AVISO: motor trabado (PWM >= 95 % y < 20 RPM durante 1 s). PID detenido.
+PID iniciado. Setpoint: 1200 ml/min, u0 = 55.3 %
+    t[s]    SP  RPMref    min    avg    max       Q    err    PWM      P      I      D
+       1  1200   148.1   -7.4  108.9  190.4   882.4   39.2   59.0   9.45  49.79  -0.27
+       2  1200   148.1  102.5  146.9  198.5  1189.9    1.2   60.0   0.30  59.64   0.03
+       3  1200   148.1  109.2  148.2  198.5  1200.7   -0.1   60.0  -0.02  59.99   0.00
+       4  1200   148.1  102.5  148.2  205.9  1200.5   -0.1   60.2  -0.02  60.21   0.03
+       5  1200   148.1  103.0  148.4  198.2  1202.2   -0.3   60.2  -0.07  60.31  -0.02
+PID detenido. PWM 0 %.

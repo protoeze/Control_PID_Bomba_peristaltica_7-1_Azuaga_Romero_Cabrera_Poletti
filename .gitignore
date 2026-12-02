@@ -3,3 +3,10 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
+__pycache__/
+*.pyc
+# KiCad: respaldos, caché y archivos de bloqueo
+*-backups/
+fp-info-cache
+*.lck
+*.kicad_prl

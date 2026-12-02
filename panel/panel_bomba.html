@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel PID - Bomba peristáltica</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --panel2: #1c232d; --borde: #2a323d;
+    --texto: #e6edf3; --tenue: #8b949e; --acento: #4ea1ff; --ok: #3fb950;
+    --alerta: #f85149; --aviso: #d29922; --sp: #f0883e; --pwm: #bc8cff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--texto);
+    font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--borde); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .esp { flex: 1; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; background: var(--tenue); display: inline-block; }
+  .punto.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  #estadoCon { color: var(--tenue); }
+
+  .btn { background: var(--panel2); border: 1px solid var(--borde); border-radius: 6px;
+    padding: 7px 12px; cursor: pointer; transition: background .15s, border-color .15s; }
+  .btn:hover:not(:disabled) { border-color: var(--acento); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.prim { background: #1f6feb; border-color: #1f6feb; }
+  .btn.verde { background: #238636; border-color: #2ea043; }
+  .btn.rojo { background: #b62324; border-color: #da3633; }
+  .btn.grande { width: 100%; padding: 12px; font-size: 16px; font-weight: 600; }
+  .btn.sel { background: #1f6feb33; border-color: var(--acento); color: #cfe3ff; }
+
+  main { display: grid; grid-template-columns: 320px 1fr; gap: 12px; padding: 12px;
+    height: calc(100% - 51px); }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .izq { overflow-y: auto; }
+  .card { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 12px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--tenue);
+    margin: 0 0 10px; font-weight: 600; }
+  .card.off { opacity: .45; pointer-events: none; }
+  .seg { display: flex; gap: 6px; }
+  .seg .btn { flex: 1; }
+  .fila { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  input[type=number], input[type=text], select { background: var(--bg); border: 1px solid var(--borde);
+    border-radius: 6px; padding: 7px 9px; min-width: 0; }
+  input[type=number] { width: 90px; }
+  input[type=range] { width: 100%; accent-color: var(--sp); }
+  .chico { font-size: 12px; color: var(--tenue); }
+
+  .lecturas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .lect { background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; padding: 10px 12px; }
+  .lect .et { font-size: 12px; color: var(--tenue); }
+  .lect .val { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .lect .un { font-size: 12px; color: var(--tenue); margin-left: 4px; }
+
+  .graficos { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 260px; }
+  .graf-barra { display: flex; gap: 8px; align-items: center; }
+  .graf-barra .esp { flex: 1; }
+  .leyenda { display: flex; gap: 14px; font-size: 12px; color: var(--tenue); }
+  .leyenda i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  canvas { width: 100%; display: block; background: var(--panel); border: 1px solid var(--borde); border-radius: 8px; }
+  #gTop { flex: 2.2; min-height: 0; }
+  #gPwm { flex: 1; min-height: 0; }
+
+  .consola { height: 190px; display: flex; flex-direction: column; }
+  #log { flex: 1; overflow-y: auto; margin: 0; font: 12px/1.35 Consolas, "Cascadia Mono", monospace;
+    color: #c9d1d9; white-space: pre; background: var(--bg); border-radius: 6px; padding: 6px 8px; }
+  #log .tx { color: var(--acento); }
+  #log .av { color: var(--alerta); }
+  #log .sys { color: var(--tenue); font-style: italic; }
+
+  #alarma { display: none; background: #3d1214; border: 1px solid var(--alerta); color: #ffb3ad;
+    border-radius: 8px; padding: 10px 12px; align-items: center; gap: 10px; }
+  #alarma.ver { display: flex; }
+  #alarma span { flex: 1; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--borde); }
+  th { color: var(--tenue); font-weight: 600; }
+  #ensEstado { font-weight: 600; }
+
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel2);
+    border: 1px solid var(--borde); padding: 9px 16px; border-radius: 8px; opacity: 0; transition: opacity .25s;
+    pointer-events: none; }
+  #toast.ver { opacity: 1; }
+  #toast.err { border-color: var(--alerta); color: #ffb3ad; }
+
+  #noSoporte { display: none; margin: 40px auto; max-width: 560px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <span class="punto" id="punto"></span>
+  <h1>Control PID · Bomba peristáltica</h1>
+  <span id="estadoCon">Desconectado</span>
+  <span class="esp"></span>
+  <button class="btn prim" id="bConectar">Conectar Arduino</button>
+</header>
+
+<div id="noSoporte" class="card">
+  <h2>Navegador no compatible</h2>
+  Este panel usa Web Serial: abrilo con <b>Google Chrome</b> o <b>Microsoft Edge</b>.
+</div>
+
+<main id="app">
+  <!-- ======================= Columna de controles ======================= -->
+  <div class="col izq">
+    <div class="card" id="cModo">
+      <h2>Modo</h2>
+      <div class="seg">
+        <button class="btn sel" id="bModoPID">PID</button>
+        <button class="btn" id="bModoEns">Ensayo (lazo abierto)</button>
+      </div>
+    </div>
+
+    <div class="card" id="cPID">
+      <h2>Control PID</h2>
+      <button class="btn grande verde" id="bPID">Iniciar PID</button>
+      <div class="fila" style="margin-top:14px">
+        <span>Setpoint</span><span class="esp" style="flex:1"></span>
+        <b id="spActual" style="font-size:18px;color:var(--sp)">1200</b><span class="chico">ml/min</span>
+      </div>
+      <input type="range" id="spSlider" min="1050" max="1350" step="10" value="1200">
+      <div class="fila">
+        <button class="btn" id="spMenos">−10</button>
+        <input type="number" id="spNum" min="1050" max="1350" step="10" value="1200">
+        <button class="btn" id="spMas">+10</button>
+        <button class="btn prim" id="spEnviar" style="flex:1">Enviar</button>
+      </div>
+      <div class="chico" style="margin-top:6px">Rango 1050–1350 ml/min · ref = SP / 8,1 RPM</div>
+      <div style="margin-top:14px" class="chico">Vista del monitor</div>
+      <div class="seg" style="margin-top:4px">
+        <button class="btn sel" id="bLenta">Lenta (1 s)</button>
+        <button class="btn" id="bRapida">Rápida (10 ms)</button>
+      </div>
+    </div>
+
+    <div class="card off" id="cEns">
+      <h2>Ensayo a lazo abierto</h2>
+      <div class="chico">PWM del escalón</div>
+      <div class="seg" style="margin-top:4px" id="pwmBotones">
+        <button class="btn" data-k="5">50 %</button>
+        <button class="btn" data-k="6">65 %</button>
+        <button class="btn" data-k="7">70 %</button>
+        <button class="btn" data-k="8">80 %</button>
+      </div>
+      <div class="fila" style="margin-top:12px">
+        <span class="chico">Estado:</span> <span id="ensEstado">detenido</span>
+      </div>
+      <button class="btn grande verde" id="bU" style="margin-top:8px">Iniciar ensayo</button>
+      <div class="chico" style="margin-top:6px">5 s de espera antes de medir · al terminar mide 1 s de frenado</div>
+      <h2 style="margin-top:14px">Resultados</h2>
+      <table>
+        <thead><tr><th>PWM %</th><th>RPM prom.</th><th>Dur. s</th><th>Vueltas</th><th>Err I2C</th></tr></thead>
+        <tbody id="tablaRes"><tr><td colspan="5" class="chico" style="text-align:center">Sin ensayos</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Diagnóstico y datos</h2>
+      <div class="seg">
+        <button class="btn" id="bEstado">Estado (C)</button>
+        <button class="btn" id="bAyuda">Ayuda (?)</button>
+      </div>
+      <div class="seg" style="margin-top:6px">
+        <button class="btn" id="bCSV">Descargar CSV</button>
+        <button class="btn" id="bBorrar">Borrar datos</button>
+      </div>
+      <div class="chico" style="margin-top:6px" id="cuentaFilas">0 filas registradas</div>
+    </div>
+  </div>
+
+  <!-- ======================= Columna principal ======================= -->
+  <div class="col">
+    <div id="alarma"><b>⚠</b><span id="alarmaTxt"></span><button class="btn" id="bAlarmaOk">OK</button></div>
+
+    <div class="lecturas">
+      <div class="lect"><div class="et">Caudal Q</div><span class="val" id="rQ">—</span><span class="un">ml/min</span></div>
+      <div class="lect"><div class="et">Velocidad</div><span class="val" id="rRPM">—</span><span class="un">RPM</span></div>
+      <div class="lect"><div class="et">Referencia</div><span class="val" id="rRef">—</span><span class="un">RPM</span></div>
+      <div class="lect"><div class="et">Error</div><span class="val" id="rErr">—</span><span class="un">RPM</span></div>
+      <div class="lect"><div class="et">PWM</div><span class="val" id="rPWM">—</span><span class="un">%</span></div>
+      <div class="lect"><div class="et">P · I · D</div><span class="val" id="rPID" style="font-size:16px;line-height:39px">—</span></div>
+    </div>
+
+    <div class="graficos">
+      <div class="graf-barra">
+        <div class="seg">
+          <button class="btn sel" id="uQ">Caudal</button>
+          <button class="btn" id="uRPM">RPM</button>
+        </div>
+        <div class="leyenda">
+          <span><i style="background:var(--acento)"></i>medido (prom.)</span>
+          <span><i style="background:#4ea1ff44;height:8px"></i>mín–máx</span>
+          <span><i style="background:var(--sp)"></i>setpoint</span>
+          <span><i style="background:var(--pwm)"></i>PWM</span>
+        </div>
+        <span class="esp"></span>
+        <select id="ventana">
+          <option value="10">10 s</option><option value="30" selected>30 s</option>
+          <option value="60">1 min</option><option value="300">5 min</option>
+        </select>
+        <button class="btn" id="bPausa">Pausar</button>
+      </div>
+      <canvas id="gTop"></canvas>
+      <canvas id="gPwm"></canvas>
+    </div>
+
+    <div class="card consola">
+      <div class="graf-barra" style="margin-bottom:6px">
+        <h2 style="margin:0">Monitor serie</h2><span class="esp"></span>
+        <label class="chico"><input type="checkbox" id="ocultarDatos" checked> ocultar filas de datos</label>
+      </div>
+      <pre id="log"></pre>
+      <div class="fila">
+        <input type="text" id="cmdTxt" placeholder="Comando manual (ej. S1200) + Enter" style="flex:1">
+        <button class="btn" id="bCmd">Enviar</button>
+      </div>
+    </div>
+  </div>
+</main>
+<div id="toast"></div>
+
+<script>
+"use strict";
+// ======================= Constantes del firmware =======================
+const BAUDIOS = 250000;
+const ML_POR_VUELTA = 8.1;
+const SP_MIN = 1050, SP_MAX = 1350;
+const PWM_TECLA = { "5": 50, "6": 65, "7": 70, "8": 80 };
+
+const $ = id => document.getElementById(id);
+
+// ============================== Estado ================================
+const est = {
+  conectado: false, modoEnsayo: false, pidActivo: false, vistaRapida: false,
+  sp: 1200, ens: "parado", pwmElegido: 0, alarma: "",
+  ult: null,                 // última fila de datos
+};
+let puerto = null, lector = null, cierreLectura = null;
+let vistoAhora = false;
+
+// Datos para gráficos: {t (s, reloj de la PC), v, vMin, vMax, ref, pwm, ok}
+let pts = [];
+const PTS_MAX = 40000;
+// Filas para el CSV
+let filasPID = [], filasEns = [];
+let pausado = false, tPausa = 0, sucio = true;
+let unidadQ = true;
+const t0 = performance.now();
+const ahora = () => (performance.now() - t0) / 1000;
+
+// ============================ Conexión serie ===========================
+if (!("serial" in navigator)) {
+  $("app").style.display = "none";
+  $("noSoporte").style.display = "block";
+  $("bConectar").disabled = true;
+}
+
+$("bConectar").onclick = () => est.conectado ? desconectar() : conectar();
+
+async function conectar() {
+  try {
+    puerto = await navigator.serial.requestPort();
+    await puerto.open({ baudRate: BAUDIOS });
+  } catch (e) {
+    if (e.name !== "NotFoundError") toast("No se pudo abrir el puerto: " + e.message +
+      " (¿está abierto el monitor de PlatformIO?)", true);
+    puerto = null;
+    return;
+  }
+  est.conectado = true;
+  vistoAhora = false;
+  logSys("Conectado a " + BAUDIOS + " baudios. El Arduino se reinicia al abrir el puerto.");
+  refrescarUI();
+  // Si la placa no se reinicia sola, pedimos el estado para sincronizar la interfaz.
+  setTimeout(() => { if (est.conectado && !vistoAhora) enviar("?"); }, 2500);
+  bucleLectura();
+}
+
+async function bucleLectura() {
+  const dec = new TextDecoderStream();
+  cierreLectura = puerto.readable.pipeTo(dec.writable).catch(() => {});
+  lector = dec.readable.getReader();
+  let buf = "";
+  try {
+    for (;;) {
+      const { value, done } = await lector.read();
+      if (done) break;
+      buf += value;
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const linea = buf.slice(0, i).replace(/\r$/, "");
+        buf = buf.slice(i + 1);
+        procesarLinea(linea);
+      }
+    }
+  } catch (e) {
+    logSys("Error de lectura: " + e.message);
+  } finally {
+    lector.releaseLock();
+  }
+  if (est.conectado) desconectar();
+}
+
+async function desconectar() {
+  const p = puerto;
+  est.conectado = false;
+  puerto = null;
+  try { if (lector) await lector.cancel(); } catch {}
+  try { if (cierreLectura) await cierreLectura; } catch {}
+  try { if (p) await p.close(); } catch {}
+  lector = null;
+  logSys("Desconectado.");
+  refrescarUI();
+}
+
+navigator.serial?.addEventListener("disconnect", e => {
+  if (est.conectado && e.target === puerto) { toast("Se desconectó el Arduino", true); desconectar(); }
+});
+
+const codif = new TextEncoder();
+async function enviar(txt) {
+  if (!est.conectado || !puerto?.writable) { toast("No hay conexión", true); return; }
+  const w = puerto.writable.getWriter();
+  try { await w.write(codif.encode(txt)); }
+  finally { w.releaseLock(); }
+  logLinea("» " + txt.replace(/\n/g, "↵"), "tx");
+}
+
+// ======================= Interpretación de líneas ======================
+const esNum = s => /^-?\d+(\.\d+)?$/.test(s);
+const num = s => (s === "---" ? null : parseFloat(s));
+
+function procesarLinea(l) {
+  const tk = l.trim().split(/\s+/);
+  const datos = tk.length > 0 && esNum(tk[0]) && tk.every(x => esNum(x) || x === "---");
+
+  if (datos && tk.length === 12) { filaPID(tk); logLinea(l, "dato"); return; }
+  if (datos && tk.length === 5 && est.modoEnsayo) { filaEnsayo(tk); logLinea(l, "dato"); return; }
+
+  logLinea(l, /^AVISO/.test(l) ? "av" : "");
+  let m;
+  if ((m = l.match(/^Ahora: modo (PID|ensayo), (.*)$/))) {
+    vistoAhora = true;
+    est.modoEnsayo = m[1] === "ensayo";
+    const r = m[2];
+    if (!est.modoEnsayo) {
+      est.pidActivo = /PID andando/.test(r);
+      est.vistaRapida = /vista rapida/.test(r);
+      const s = r.match(/setpoint (\d+)/); if (s) est.sp = +s[1];
+    } else {
+      est.ens = /detenido/.test(r) ? "parado" : /espera/.test(r) ? "espera" : /midiendo/.test(r) ? "midiendo" : "frenando";
+      const p = r.match(/PWM (\d+)/); if (p) est.pwmElegido = +p[1];
+    }
+  }
+  else if (/^Modo ensayo/.test(l)) { est.modoEnsayo = true; est.pidActivo = false; est.ens = "parado"; est.pwmElegido = 0; }
+  else if ((m = l.match(/^Modo PID\. Setpoint: (\d+)/))) { est.modoEnsayo = false; est.pidActivo = false; est.sp = +m[1]; }
+  else if ((m = l.match(/^PID iniciado\. Setpoint: (\d+)/))) { est.pidActivo = true; est.sp = +m[1]; est.alarma = ""; }
+  else if (/^PID detenido/.test(l)) { est.pidActivo = false; }
+  else if (/^AVISO:/.test(l)) { est.pidActivo = false; est.alarma = l.replace(/^AVISO:\s*/, ""); }
+  else if ((m = l.match(/^Setpoint: (\d+) ml\/min/))) { est.sp = +m[1]; toast("Setpoint aplicado: " + m[1] + " ml/min"); }
+  else if (/^Setpoint fuera de rango|^Falta el valor|^Comando S incompleto/.test(l)) { toast(l, true); }
+  else if (/^Vista rapida/.test(l)) est.vistaRapida = true;
+  else if (/^Vista lenta/.test(l)) est.vistaRapida = false;
+  else if ((m = l.match(/^PWM elegido: (\d+)/))) est.pwmElegido = +m[1];
+  else if ((m = l.match(/^Motor encendido al (\d+)/))) { est.ens = "espera"; est.pwmElegido = +m[1]; }
+  else if (/^Ensayo cancelado|^Ensayo cortado/.test(l)) { est.ens = "parado"; est.pwmElegido = 0; }
+  else if (/^-+ Resumen -+$/.test(l)) { resumen = {}; }
+  else if (resumen) leerResumen(l);
+  refrescarUI();
+}
+
+function filaPID(tk) {
+  const [t, sp, ref, vMin, v, vMax, q, e, pwm, P, I, D] = tk.map(num);
+  est.modoEnsayo = false; est.pidActivo = true; est.sp = sp;
+  est.ult = { v, ref, e, pwm, P, I, D };
+  agregarPunto({ v, vMin, vMax, ref, pwm });
+  filasPID.push([ahora().toFixed(3), est.vistaRapida ? "rapida" : "lenta", ...tk].join(","));
+  refrescarUIEnFrame();
+}
+
+function filaEnsayo(tk) {
+  const [t, vMin, v, vMax, pwm] = tk.map(num);
+  est.ens = pwm > 0 ? (est.ens === "frenando" ? "frenando" : "midiendo") : "frenando";
+  est.ult = { v, ref: null, e: null, pwm, P: null, I: null, D: null };
+  agregarPunto({ v, vMin, vMax, ref: null, pwm });
+  filasEns.push([ahora().toFixed(3), est.pwmElegido, ...tk].join(","));
+  refrescarUIEnFrame();
+}
+
+let resumen = null;
+function leerResumen(l) {
+  let m;
+  if ((m = l.match(/^PWM del ensayo:\s+(\d+)/))) resumen.pwm = +m[1];
+  else if ((m = l.match(/^Duracion medida:\s+([\d.]+)/))) resumen.dur = +m[1];
+  else if ((m = l.match(/^Velocidad promedio:\s+(-?[\d.]+)/))) resumen.rpm = +m[1];
+  else if ((m = l.match(/^Vueltas totales:\s+(-?[\d.]+)/))) resumen.vueltas = +m[1];
+  else if ((m = l.match(/^Errores de lectura I2C:\s+(\d+)/))) resumen.err = +m[1];
+  else if (/^-+$/.test(l)) {
+    resultados.push(resumen); resumen = null;
+    est.ens = "parado"; est.pwmElegido = 0;
+    dibujarResultados();
+    toast("Ensayo terminado");
+  }
+}
+
+// ================================ Datos ================================
+function agregarPunto(p) {
+  p.t = ahora();
+  p.ok = p.v !== null;
+  pts.push(p);
+  if (pts.length > PTS_MAX) pts.splice(0, pts.length - PTS_MAX * 0.8);
+  sucio = true;
+}
+
+const resultados = [];
+function dibujarResultados() {
+  const tb = $("tablaRes");
+  if (!resultados.length) { tb.innerHTML = '<tr><td colspan="5" class="chico" style="text-align:center">Sin ensayos</td></tr>'; return; }
+  tb.innerHTML = resultados.map(r =>
+    `<tr><td>${r.pwm ?? "—"}</td><td>${r.rpm?.toFixed(2) ?? "—"}</td><td>${r.dur?.toFixed(2) ?? "—"}</td>` +
+    `<td>${r.vueltas?.toFixed(2) ?? "—"}</td><td>${r.err ?? "—"}</td></tr>`).join("");
+}
+
+function descargar(nombre, texto) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texto], { type: "text/csv" }));
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$("bCSV").onclick = () => {
+  const sello = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+  if (!filasPID.length && !filasEns.length && !resultados.length) { toast("No hay datos para descargar", true); return; }
+  if (filasPID.length)
+    descargar(`pid_${sello}.csv`, "t_pc_s,vista,t_fw,SP_mlmin,RPMref,RPMmin,RPMavg,RPMmax,Q_mlmin,err_RPM,PWM,P,I,D\n" + filasPID.join("\n"));
+  if (filasEns.length)
+    descargar(`ensayo_${sello}.csv`, "t_pc_s,PWM_elegido,t_ms,RPMmin,RPMavg,RPMmax,PWM\n" + filasEns.join("\n"));
+  if (resultados.length)
+    descargar(`resumen_ensayos_${sello}.csv`, "PWM,RPM_prom,duracion_s,vueltas,errores_I2C\n" +
+      resultados.map(r => [r.pwm, r.rpm, r.dur, r.vueltas, r.err].join(",")).join("\n"));
+};
+
+$("bBorrar").onclick = () => {
+  pts = []; filasPID = []; filasEns = []; resultados.length = 0;
+  dibujarResultados(); sucio = true; refrescarUI();
+};
+
+// ============================== Controles ==============================
+$("bModoPID").onclick = () => { if (est.modoEnsayo) enviar("E"); };
+$("bModoEns").onclick = () => { if (!est.modoEnsayo) enviar("E"); };
+$("bPID").onclick = () => enviar("B");
+$("bLenta").onclick = () => { if (est.vistaRapida) enviar("V"); };
+$("bRapida").onclick = () => { if (!est.vistaRapida) enviar("V"); };
+$("bEstado").onclick = () => enviar("C");
+$("bAyuda").onclick = () => enviar("?");
+$("bU").onclick = () => enviar("U");
+document.querySelectorAll("#pwmBotones .btn").forEach(b => b.onclick = () => enviar(b.dataset.k));
+$("bAlarmaOk").onclick = () => { est.alarma = ""; refrescarUI(); };
+
+const limitarSP = v => Math.min(SP_MAX, Math.max(SP_MIN, Math.round(v / 10) * 10));
+function ponerSPLocal(v) { $("spNum").value = v; $("spSlider").value = v; }
+$("spSlider").oninput = e => { $("spNum").value = e.target.value; };
+$("spMenos").onclick = () => ponerSPLocal(limitarSP(+$("spNum").value - 10));
+$("spMas").onclick = () => ponerSPLocal(limitarSP(+$("spNum").value + 10));
+$("spEnviar").onclick = () => {
+  const v = Math.round(+$("spNum").value);
+  if (!(v >= SP_MIN && v <= SP_MAX)) { toast(`El setpoint debe estar entre ${SP_MIN} y ${SP_MAX}`, true); return; }
+  enviar("S" + v + "\n");
+};
+$("spNum").onkeydown = e => { if (e.key === "Enter") $("spEnviar").click(); };
+$("spSlider").onchange = () => $("spEnviar").click();   // al soltar el slider se envía
+
+$("cmdTxt").onkeydown = e => { if (e.key === "Enter") $("bCmd").click(); };
+$("bCmd").onclick = () => {
+  const t = $("cmdTxt").value.trim();
+  if (!t) return;
+  enviar(/^[sS]\d/.test(t) ? t + "\n" : t);
+  $("cmdTxt").value = "";
+};
+
+$("uQ").onclick = () => { unidadQ = true; sucio = true; refrescarUI(); };
+$("uRPM").onclick = () => { unidadQ = false; sucio = true; refrescarUI(); };
+$("ventana").onchange = () => { sucio = true; };
+$("bPausa").onclick = () => {
+  pausado = !pausado; tPausa = ahora(); sucio = true;
+  $("bPausa").textContent = pausado ? "Reanudar" : "Pausar";
+};
+
+// =============================== Interfaz ==============================
+function sel(id, on) { $(id).classList.toggle("sel", on); }
+const fmt = (x, d) => (x === null || x === undefined || isNaN(x)) ? "—" : x.toFixed(d);
+
+let uiPendiente = false;
+function refrescarUIEnFrame() {
+  if (uiPendiente) return;
+  uiPendiente = true;
+  requestAnimationFrame(() => { uiPendiente = false; refrescarUI(); });
+}
+
+function refrescarUI() {
+  const c = est.conectado;
+  $("punto").classList.toggle("on", c);
+  $("estadoCon").textContent = c ? "Conectado · " + BAUDIOS + " baud" : "Desconectado";
+  $("bConectar").textContent = c ? "Desconectar" : "Conectar Arduino";
+  $("bConectar").className = "btn " + (c ? "" : "prim");
+
+  sel("bModoPID", !est.modoEnsayo); sel("bModoEns", est.modoEnsayo);
+  $("cPID").classList.toggle("off", !c || est.modoEnsayo);
+  $("cEns").classList.toggle("off", !c || !est.modoEnsayo);
+  $("cModo").classList.toggle("off", !c);
+  ["bEstado", "bAyuda", "bCmd"].forEach(id => $(id).disabled = !c);
+
+  const b = $("bPID");
+  b.textContent = est.pidActivo ? "Detener PID" : "Iniciar PID";
+  b.className = "btn grande " + (est.pidActivo ? "rojo" : "verde");
+  sel("bLenta", !est.vistaRapida); sel("bRapida", est.vistaRapida);
+  $("spActual").textContent = est.sp;
+  if (document.activeElement !== $("spNum") && document.activeElement !== $("spSlider") && !spEditando)
+    ponerSPLocal(est.sp);
+
+  const parado = est.ens === "parado";
+  document.querySelectorAll("#pwmBotones .btn").forEach(x => {
+    x.disabled = !parado;
+    x.classList.toggle("sel", PWM_TECLA[x.dataset.k] === est.pwmElegido);
+  });
+  const txtEns = { parado: "detenido", espera: "esperando 5 s…", midiendo: "midiendo", frenando: "frenando (1 s)…" };
+  $("ensEstado").textContent = txtEns[est.ens] + (parado ? "" : ` · PWM ${est.pwmElegido} %`);
+  const u = $("bU");
+  u.disabled = est.ens === "frenando" || (parado && est.pwmElegido === 0);
+  u.textContent = parado ? (est.pwmElegido ? `Iniciar ensayo al ${est.pwmElegido} %` : "Elegí un PWM")
+                : est.ens === "espera" ? "Cancelar ensayo"
+                : est.ens === "midiendo" ? "Terminar ensayo" : "Frenando…";
+  u.className = "btn grande " + (parado ? "verde" : "rojo");
+
+  $("alarma").classList.toggle("ver", !!est.alarma);
+  $("alarmaTxt").textContent = est.alarma;
+
+  const r = est.ult;
+  $("rQ").textContent = r ? fmt(r.v === null ? null : r.v * ML_POR_VUELTA, 0) : "—";
+  $("rRPM").textContent = r ? fmt(r.v, 1) : "—";
+  $("rRef").textContent = r ? fmt(r.ref, 1) : "—";
+  $("rErr").textContent = r ? fmt(r.e, 1) : "—";
+  $("rPWM").textContent = r ? fmt(r.pwm, 1) : "—";
+  $("rPID").textContent = r && r.I !== null ? `${fmt(r.P, 1)} · ${fmt(r.I, 1)} · ${fmt(r.D, 2)}` : "—";
+
+  sel("uQ", unidadQ); sel("uRPM", !unidadQ);
+  $("cuentaFilas").textContent = `${filasPID.length + filasEns.length} filas registradas` +
+    (resultados.length ? ` · ${resultados.length} ensayo(s)` : "");
+}
+// Mientras se mueve el slider no se pisa el valor con lo que llega del Arduino.
+let spEditando = false;
+$("spSlider").onpointerdown = () => spEditando = true;
+window.addEventListener("pointerup", () => spEditando = false);
+
+// ================================ Consola ==============================
+const LOG_MAX = 600;
+const logEl = $("log");
+function logLinea(txt, clase) {
+  if (clase === "dato" && $("ocultarDatos").checked) return;
+  const abajo = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 20;
+  const d = document.createElement("div");
+  if (clase && clase !== "dato") d.className = clase;
+  d.textContent = txt;
+  logEl.appendChild(d);
+  while (logEl.childElementCount > LOG_MAX) logEl.firstChild.remove();
+  if (abajo) logEl.scrollTop = logEl.scrollHeight;
+}
+const logSys = t => logLinea(t, "sys");
+
+let toastTimer;
+function toast(txt, err) {
+  const t = $("toast");
+  t.textContent = txt;
+  t.className = "ver" + (err ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.className = "", 3000);
+}
+
+// =============================== Gráficos ==============================
+function pasoLindo(rango, n) {
+  const crudo = rango / n, p = Math.pow(10, Math.floor(Math.log10(crudo))), f = crudo / p;
+  return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p;
+}
+
+function primerIndice(t) {          // búsqueda binaria del primer punto con p.t >= t
+  let lo = 0, hi = pts.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (pts[m].t < t) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+function grafico(cv, cfg) {
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const L = 56, R = 14, T = 12, B = 22, pw = W - L - R, ph = H - T - B;
+  if (pw < 20 || ph < 20) return;
+
+  const ventana = +$("ventana").value;
+  const tMax = pausado ? tPausa : ahora(), tMin = tMax - ventana;
+  const i0 = Math.max(0, primerIndice(tMin) - 1);
+  const i1 = pausado ? primerIndice(tPausa + 1e-9) : pts.length;
+  const vis = pts.slice(i0, i1);
+
+  // Rango vertical
+  let yMin, yMax;
+  if (cfg.fijo) [yMin, yMax] = cfg.fijo;
+  else {
+    yMin = Infinity; yMax = -Infinity;
+    for (const p of vis) for (const s of cfg.series) {
+      const y = s.val(p); if (y === null || y === undefined) continue;
+      if (y < yMin) yMin = y; if (y > yMax) yMax = y;
+    }
+    if (!isFinite(yMin)) { yMin = 0; yMax = 1; }
+    const pad = Math.max((yMax - yMin) * 0.12, cfg.padMin || 1);
+    yMin -= pad; yMax += pad;
+  }
+  const X = t => L + (t - tMin) / ventana * pw;
+  const Y = y => T + (1 - (y - yMin) / (yMax - yMin)) * ph;
+
+  // Grilla
+  g.font = "11px Segoe UI, sans-serif";
+  g.strokeStyle = "#232a33"; g.fillStyle = "#8b949e"; g.lineWidth = 1;
+  const py = pasoLindo(yMax - yMin, Math.max(2, ph / 40));
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for (let y = Math.ceil(yMin / py) * py; y <= yMax; y += py) {
+    const yy = Math.round(Y(y)) + .5;
+    g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke();
+    g.fillText(+y.toFixed(6) + "", L - 6, yy);
+  }
+  const px = pasoLindo(ventana, Math.max(2, pw / 90));
+  g.textAlign = "center"; g.textBaseline = "top";
+  for (let s = 0; s <= ventana + 1e-9; s += px) {
+    const xx = Math.round(X(tMax - s)) + .5;
+    g.beginPath(); g.moveTo(xx, T); g.lineTo(xx, T + ph); g.stroke();
+    g.fillText(s === 0 ? "ahora" : "−" + +s.toFixed(3) + " s", xx, T + ph + 5);
+  }
+  g.save(); g.translate(13, T + ph / 2); g.rotate(-Math.PI / 2);
+  g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#c9d1d9";
+  g.fillText(cfg.titulo, 0, 0); g.restore();
+
+  g.save();
+  g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+
+  // Diezmado: como mucho ~2 puntos por píxel
+  const paso = Math.max(1, Math.floor(vis.length / (pw * 2)));
+  const muestra = paso === 1 ? vis : vis.filter((_, k) => k % paso === 0);
+  const HUECO = 2.5;   // s sin datos -> se corta la línea
+
+  // Tramos continuos
+  const tramos = []; let tr = [];
+  for (const p of muestra) {
+    if (tr.length && p.t - tr[tr.length - 1].t > HUECO) { tramos.push(tr); tr = []; }
+    tr.push(p);
+  }
+  if (tr.length) tramos.push(tr);
+
+  if (cfg.banda) {
+    g.fillStyle = cfg.banda.color;
+    for (const tr of tramos) {
+      const ok = tr.filter(p => p.ok);
+      if (ok.length < 2) continue;
+      g.beginPath();
+      ok.forEach((p, k) => k ? g.lineTo(X(p.t), Y(cfg.banda.hi(p))) : g.moveTo(X(p.t), Y(cfg.banda.hi(p))));
+      for (let k = ok.length - 1; k >= 0; k--) g.lineTo(X(ok[k].t), Y(cfg.banda.lo(ok[k])));
+      g.closePath(); g.fill();
+    }
+  }
+  for (const s of cfg.series) {
+    g.strokeStyle = s.color; g.lineWidth = s.ancho || 1.6; g.setLineDash(s.guion || []);
+    g.lineJoin = "round";
+    for (const tr of tramos) {
+      g.beginPath(); let pluma = false;
+      for (const p of tr) {
+        const y = s.val(p);
+        if (y === null || y === undefined) { pluma = false; continue; }
+        if (pluma) g.lineTo(X(p.t), Y(y)); else { g.moveTo(X(p.t), Y(y)); pluma = true; }
+      }
+      g.stroke();
+    }
+  }
+  g.restore();
+
+  if (!vis.length) {
+    g.fillStyle = "#59636e"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "13px Segoe UI, sans-serif";
+    g.fillText(est.conectado ? "Esperando datos (iniciá el PID o un ensayo)" : "Conectá el Arduino para ver datos", L + pw / 2, T + ph / 2);
+  }
+}
+
+function dibujar() {
+  if (sucio || !pausado) {
+    const k = unidadQ ? ML_POR_VUELTA : 1;
+    grafico($("gTop"), {
+      titulo: unidadQ ? "Caudal [ml/min]" : "Velocidad [RPM]",
+      padMin: unidadQ ? 20 : 3,
+      banda: { color: "rgba(78,161,255,.18)", lo: p => p.vMin * k, hi: p => p.vMax * k },
+      series: [
+        { val: p => p.ref === null ? null : p.ref * k, color: "#f0883e", guion: [6, 4], ancho: 1.5 },
+        { val: p => p.ok ? p.v * k : null, color: "#4ea1ff", ancho: 2 },
+      ],
+    });
+    grafico($("gPwm"), {
+      titulo: "PWM [%]", fijo: [0, 100],
+      series: [{ val: p => p.pwm, color: "#bc8cff", ancho: 1.8 }],
+    });
+    sucio = false;
+  }
+  requestAnimationFrame(dibujar);
+}
+window.addEventListener("resize", () => sucio = true);
+
+refrescarUI();
+requestAnimationFrame(dibujar);
+</script>
+</body>
+</html>
